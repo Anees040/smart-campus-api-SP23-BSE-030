@@ -1,47 +1,49 @@
-# Fixes I Made
+# Fixes
 
-## 1. ServiceRequest model had a syntax error
+## Bug 1: Syntax error in ServiceRequest model
 
-I checked `src/models/ServiceRequest.js` and found that the `priority` field was missing a comma after it. Because of this, the app could not start properly. I added the comma and then the model loaded correctly.
+- File: src/models/ServiceRequest.js
+- Why it happened: A comma was missing after the `priority` field, so the app could not start.
+- Fix: I added the comma.
 
-## 2. Student users could access admin routes
+## Bug 2: Students could access admin routes
 
-The check in `src/middleware/auth.js` was using `=` in `requireAdmin`. I found out that `=` assigns a value, while `===` is used to compare values. So it was not checking the role properly. I replaced `=` with `===` so only admin users can pass this check.
+- File: src/middleware/auth.js
+- Why it happened: `requireAdmin` used `=`, which assigns a value instead of comparing it.
+- Fix: I replaced it with `===`.
 
-## 3. Requests could move through the status process incorrectly
+## Bug 3: Requests could skip statuses
 
-In `src/utils/workflow.js`, the old check allowed a request to move to any status with a higher number. For example, it could go from `Submitted` directly to `Resolved`. This is not allowed in the project.
+- File: src/utils/workflow.js
+- Why it happened: The check allowed any higher status, such as `Submitted` directly to `Resolved`.
+- Fix: The next status must now be exactly one step after the current one.
 
-I changed the condition so that the next status must be exactly one step after the current status. A request can now only follow this order:
+## Bug 4: Wrong unresolved statistics
 
-Submitted -> Assigned -> In Progress -> Resolved -> Closed
+- File: src/routes/requests.js
+- Why it happened: The query excluded only `Resolved`, so `Closed` requests were counted.
+- Fix: It now counts only `Submitted`, `Assigned` and `In Progress`.
 
-## 4. Unresolved request statistics were wrong
+## Bug 5: Students could open other students' requests
 
-The query in `src/routes/requests.js` was only excluding `Resolved` requests. Because of that, requests with the `Closed` status were also included in the unresolved count.
+- File: src/routes/requests.js
+- Why it happened: `GET /:id` did not check who owned the request.
+- Fix: I added the `isOwnerOrAdmin` check, which returns `403` for other students.
 
-I updated the query to count only these three open statuses: `Submitted`, `Assigned`, and `In Progress`.
+## Bug 6: Password hash in API responses
 
-## 5. Students could open other students' requests
+- File: src/models/User.js
+- Why it happened: The `password` field was included when a user was converted to JSON.
+- Fix: I added a `toJSON` transform that removes it.
 
-The `GET /:id` route did not check whether the request belonged to the logged-in student. This meant a student could try to view another student's request.
+## Bug 7: Error responses showed internal details
 
-I added the `isOwnerOrAdmin` check in `src/routes/requests.js`. Now, students can only open their own requests, but admins can open any request. If a student tries to open someone else's request, the server sends `403`.
+- File: src/middleware/errorHandler.js
+- Why it happened: The handler returned stack traces and used `500` for client mistakes.
+- Fix: I removed the stack trace and return `400` for invalid input and `409` for duplicate emails.
 
-## 6. Password information was visible in API responses
+## Warning: Duplicate email index
 
-In `src/models/User.js`, the user password field was being included when a user document was converted to JSON. This could send the password hash back in a response.
-
-I added a `toJSON` transform to the user schema. It removes `password` before the user data is sent to the client.
-
-## 7. Error responses showed internal details
-
-The error handler in `src/middleware/errorHandler.js` was returning stack traces and also used `500` for some errors that should not be server errors.
-
-I removed the stack trace from the response and updated the status codes. Invalid IDs and invalid request data now return `400`, duplicate email errors return `409`, and normal unexpected errors still return `500`.
-
-## Extra warning: duplicate email index
-
-I noticed that the email field in `src/models/User.js` already had `unique: true`, but the same field was also added again with `userSchema.index()`. This creates the same index twice.
-
-I removed `userSchema.index()` so the email index is only created once.
+- File: src/models/User.js
+- Why it happened: The index was declared by both `unique: true` and `userSchema.index()`.
+- Fix: I removed `userSchema.index()`.
